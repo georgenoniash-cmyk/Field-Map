@@ -226,6 +226,32 @@ function draw(){
 }
 /* ---- pan / zoom ---- */
 var drag=null;
+var ptrs={},pinch=null;
+function pkeys(){return Object.keys(ptrs)}
+function pinchState(){var a=ptrs[pinch.a],b=ptrs[pinch.b];return{mx:(a.x+b.x)/2,my:(a.y+b.y)/2,d:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y))}}
+$('map').addEventListener('pointerdown',function(e){
+ if(e.target.closest('.bar,.side'))return;
+ ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+ var k=pkeys();
+ if(k.length>=2){
+  pinch={a:k[0],b:k[1]};var s=pinchState(),r=$('map').getBoundingClientRect();
+  pinch.d=s.d;pinch.mpp=mpp;pinch.m=[CM[0]+(s.mx-r.left-W/2)*mpp,CM[1]-(s.my-r.top-H/2)*mpp];
+  drag=null;e.stopPropagation();try{$('map').setPointerCapture(e.pointerId)}catch(x){}
+ }},true);
+$('map').addEventListener('pointermove',function(e){
+ if(!ptrs[e.pointerId])return;
+ ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+ if(!pinch||!ptrs[pinch.a]||!ptrs[pinch.b])return;
+ var s=pinchState(),r=$('map').getBoundingClientRect();
+ mpp=Math.min(5000,Math.max(.02,pinch.mpp*pinch.d/s.d));
+ CM=[pinch.m[0]-(s.mx-r.left-W/2)*mpp,pinch.m[1]+(s.my-r.top-H/2)*mpp];
+ draw();e.stopPropagation()},true);
+function pend(e){
+ if(!ptrs[e.pointerId])return;
+ delete ptrs[e.pointerId];
+ if(pinch){if(pkeys().length<2)pinch=null;drag=null;e.stopPropagation()}}
+$('map').addEventListener('pointerup',pend,true);
+$('map').addEventListener('pointercancel',pend,true);
 function ptM(e){var r=$('map').getBoundingClientRect();return fromM(CM[0]+(e.clientX-r.left-W/2)*mpp,CM[1]-(e.clientY-r.top-H/2)*mpp)}
 function startEdit(id){
  var f=S.features.filter(function(x){return String(x.id)===String(id)})[0];if(!f||f.type==='point')return;
